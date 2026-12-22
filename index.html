@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b18">
+  <meta name="description" content="Make a little Christmas magic. Create a tree, invite your people, and save their gifts for Christmas Day.">
+  <title>Evergreen — Christmas, made personal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js" defer></script>
+  <script src="tree3d.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="Evergreen home">
+      <span class="brand-mark" aria-hidden="true">✳</span>
+      <span>evergreen<span class="brand-period">.</span></span>
+    </a>
+    <div class="header-note"><span class="live-dot"></span> A little magic, made together</div>
+  </header>
+
+  <main>
+    <section class="intro">
+      <p class="eyebrow"><span class="eyebrow-line"></span> YOUR CHRISTMAS, YOUR WAY <span class="eyebrow-line"></span></p>
+      <h1>A tree full of <em>your people.</em></h1>
+      <p class="intro-copy">Make a Christmas tree that feels like yours. Share it with the people you love and find their little surprises on Christmas Day.</p>
+    </section>
+
+    <section class="workbench" aria-label="Christmas tree maker">
+      <div class="panel tree-panel">
+        <div class="panel-topline">
+          <div>
+            <p class="section-kicker">YOUR LITTLE CORNER OF CHRISTMAS</p>
+            <h2 id="tree-heading">Your tree is waiting</h2>
+          </div>
+          <span class="tree-status"><span class="live-dot"></span> YOUR TREE</span>
+        </div>
+
+        <div class="tree-stage theme-forest" id="tree-stage">
+          <div class="tree-3d" id="tree-3d" aria-label="Interactive 3D Christmas tree. Drag to rotate it 360 degrees." role="img"></div>
+          <button class="reset-tree-view" id="reset-tree-view" type="button" aria-label="Reset tree view">↻</button>
+          <span class="tree-viewer-hint">DRAG TO EXPLORE 360°</span>
+          <div class="stage-glow"></div>
+          <div class="snow snow-a" aria-hidden="true">✦</div>
+          <div class="snow snow-b" aria-hidden="true">·</div>
+          <div class="snow snow-c" aria-hidden="true">✧</div>
+          <div class="tree-art" aria-label="Christmas tree preview">
+            <span class="tree-star" aria-hidden="true">✦</span>
+            <div class="tree-layer layer-one"></div>
+            <div class="tree-layer layer-two"></div>
+            <div class="tree-layer layer-three"></div>
+            <div class="tree-trunk"></div>
+            <div class="ornaments" id="ornaments" aria-hidden="true"></div>
+          </div>
+          <div class="tree-base"></div>
+          <div class="gifts-under-tree" id="gifts-under-tree" aria-label="Gifts under the tree"></div>
+          <div class="tree-gift-preview hidden" id="tree-gift-preview" role="group" aria-label="Live gift box preview">
+            <span class="tree-gift-preview-label">YOUR GIFT</span>
+            <div class="tree-gift-box" id="tree-gift-box" tabindex="0" role="img" aria-label="Drag to rotate your gift box 360 degrees. Use the arrow keys to explore."></div>
+            <span class="tree-gift-preview-hint">DRAG TO ROTATE</span>
+          </div>
+          <p class="tree-caption" id="tree-caption">a little wonder, just for you</p>
+          <span class="stage-year">DECEMBER · 25</span>
+        </div>
+
+        <div class="tree-footer">
+          <span><span class="tiny-sparkle">✧</span> Made with a little love</span>
+          <span id="gift-count">No gifts just yet</span>
+        </div>
+      </div>
+
+      <div class="panel controls-panel">
+        <div class="panel-topline controls-heading">
+          <div>
+            <p class="section-kicker">LET'S MAKE IT YOURS</p>
+            <h2 id="controls-title">Create your tree</h2>
+          </div>
+          <span class="step-number">01 <span>/ 03</span></span>
+        </div>
+
+        <form id="tree-form" class="form-section">
+          <label class="field-label" for="owner-name">What should we call you?</label>
+          <input id="owner-name" name="ownerName" type="text" maxlength="32" placeholder="Your name" autocomplete="given-name" required>
+
+          <label class="field-label second-field" for="tree-name">Give your tree a name <span class="optional">OPTIONAL</span></label>
+          <input id="tree-name" name="treeName" type="text" maxlength="40" placeholder="e.g. The Perera family tree">
+
+          <p class="field-label theme-label">Pick your Christmas mood</p>
+          <div class="theme-options" role="group" aria-label="Choose a tree theme">
+            <button type="button" class="theme-choice selected" data-theme="forest" aria-pressed="true">
+              <span class="theme-swatch swatch-forest"></span><span>Forest</span>
+            </button>
+            <button type="button" class="theme-choice" data-theme="berry" aria-pressed="false">
+              <span class="theme-swatch swatch-berry"></span><span>Berry</span>
+            </button>
+            <button type="button" class="theme-choice" data-theme="snow" aria-pressed="false">
+              <span class="theme-swatch swatch-snow"></span><span>Snow</span>
+            </button>
+            <button type="button" class="theme-choice" data-theme="midnight" aria-pressed="false">
+              <span class="theme-swatch swatch-midnight"></span><span>Night</span>
+            </button>
+            <button type="button" class="theme-choice" data-theme="candy" aria-pressed="false">
+              <span class="theme-swatch swatch-candy"></span><span>Candy</span>
+            </button>
+          </div>
+
+          <p class="field-label decoration-label">Add decorations to your tree</p>
+          <div class="decoration-options" role="group" aria-label="Choose tree decorations">
+            <label class="decoration-choice">
+              <input class="tree-decoration" type="checkbox" value="lights" checked>
+              <span class="decoration-content"><span aria-hidden="true">✧</span><span>Fairy lights</span></span>
+            </label>
+            <label class="decoration-choice">
+              <input class="tree-decoration" type="checkbox" value="garland">
+              <span class="decoration-content"><span aria-hidden="true">〰</span><span>Ribbon</span></span>
+            </label>
+            <label class="decoration-choice">
+              <input class="tree-decoration" type="checkbox" value="baubles" checked>
+              <span class="decoration-content"><span aria-hidden="true">●</span><span>Baubles</span></span>
+            </label>
+            <label class="decoration-choice">
+              <input class="tree-decoration" type="checkbox" value="candyCanes">
+              <span class="decoration-content"><span aria-hidden="true">♧</span><span>Candy canes</span></span>
+            </label>
+            <label class="decoration-choice">
+              <input class="tree-decoration" type="checkbox" value="snowflakes">
+              <span class="decoration-content"><span aria-hidden="true">❄</span><span>Snowflakes</span></span>
+            </label>
+          </div>
+
+          <button class="primary-button" id="create-tree" type="submit">
+            <span>Create my tree</span><span aria-hidden="true">↗</span>
+          </button>
+          <p class="privacy-note"><span aria-hidden="true">♧</span> <span id="create-storage-help">No account needed. Your tree gets its own ID.</span></p>
+        </form>
+
+        <form class="restore-tree hidden" id="restore-form">
+          <label for="restore-id">Already made a tree? Come back with your ID.</label>
+          <div class="restore-row">
+            <input id="restore-id" type="text" maxlength="16" placeholder="Your tree ID" autocomplete="off" required>
+            <button type="submit">Find tree</button>
+          </div>
+          <label class="restore-owner-code hidden" id="restore-owner-code-label" for="restore-owner-code">Private recovery code</label>
+          <input class="restore-owner-code hidden" id="restore-owner-code" type="password" maxlength="64" placeholder="64-character private code" autocomplete="off" spellcheck="false">
+        </form>
+
+        <section class="tree-tools hidden" id="tree-tools" aria-live="polite">
+          <div class="your-link">
+            <div class="link-icon" aria-hidden="true">↗</div>
+            <div class="link-copy">
+              <p class="field-label">YOUR TREE LINK</p>
+              <p id="share-url" class="share-url"></p>
+            </div>
+            <button type="button" class="copy-button" id="copy-link" aria-label="Copy tree link">Copy</button>
+          </div>
+          <button type="button" class="primary-button" id="share-tree">
+            <span>Invite someone to leave a gift</span><span aria-hidden="true">↗</span>
+          </button>
+          <button type="button" class="open-gifts-button" id="preview-tree-gift">Preview a gift box</button>
+          <button type="button" class="open-gifts-button" id="open-gifts" disabled>Gifts are wrapped until December 25</button>
+          <button type="button" class="text-button" id="edit-tree">Make a change to my tree</button>
+          <div class="owner-id-box">
+            <span class="owner-id-icon" aria-hidden="true">✳</span>
+            <div><p class="owner-id-label">YOUR TREE ID</p><p class="owner-id-value" id="owner-id"></p></div>
+            <p class="owner-id-help" id="owner-id-help">Keep this ID safe to find your tree again on this device.</p>
+          </div>
+          <div class="owner-code-box hidden" id="owner-code-box">
+            <div class="owner-code-heading">
+              <div><p class="owner-id-label">PRIVATE OWNER RECOVERY CODE</p><p class="owner-code-value" id="owner-code-value"></p></div>
+              <button type="button" class="copy-button" id="copy-owner-code">Copy</button>
+            </div>
+            <p class="owner-id-help">Keep this code private and save it somewhere safe. It is not the share link; you need it to restore your tree on another device.</p>
+          </div>
+        </section>
+
+        <section class="gift-tools hidden" id="gift-tools">
+          <div class="recipient-note"><span class="recipient-sparkle">✧</span><span id="recipient-message"></span></div>
+          <form id="gift-form" class="form-section">
+            <label class="field-label" for="sender-name">Your name</label>
+            <input id="sender-name" name="senderName" type="text" maxlength="32" placeholder="Who is this from?" required>
+            <label class="field-label second-field" for="gift-note">A little note for them</label>
+            <textarea id="gift-note" name="message" maxlength="500" rows="3" placeholder="Write something from the heart..."></textarea>
+            <p class="field-label theme-label">Choose your wrapping</p>
+            <div class="wrap-options" role="group" aria-label="Choose gift wrapping">
+              <button type="button" class="wrap-choice selected" data-wrap="cranberry" aria-label="Cranberry wrapping" aria-pressed="true"><span class="wrap-swatch wrap-cranberry"></span></button>
+              <button type="button" class="wrap-choice" data-wrap="pine" aria-label="Pine wrapping" aria-pressed="false"><span class="wrap-swatch wrap-pine"></span></button>
+              <button type="button" class="wrap-choice" data-wrap="gold" aria-label="Gold wrapping" aria-pressed="false"><span class="wrap-swatch wrap-gold"></span></button>
+              <button type="button" class="wrap-choice" data-wrap="blue" aria-label="Blue wrapping" aria-pressed="false"><span class="wrap-swatch wrap-blue"></span></button>
+              <button type="button" class="wrap-choice" data-wrap="silver" aria-label="Silver wrapping" aria-pressed="false"><span class="wrap-swatch wrap-silver"></span></button>
+            </div>
+            <p class="field-label decoration-label gift-decoration-label">Dress up your gift box</p>
+            <div class="decoration-options gift-decoration-options" role="group" aria-label="Choose gift box decorations">
+              <label class="decoration-choice">
+                <input class="gift-decoration" type="checkbox" value="ribbon" checked>
+                <span class="decoration-content"><span aria-hidden="true">〰</span><span>Ribbon</span></span>
+              </label>
+              <label class="decoration-choice">
+                <input class="gift-decoration" type="checkbox" value="bow" checked>
+                <span class="decoration-content"><span aria-hidden="true">✿</span><span>Bow</span></span>
+              </label>
+              <label class="decoration-choice">
+                <input class="gift-decoration" type="checkbox" value="tag">
+                <span class="decoration-content"><span aria-hidden="true">▱</span><span>Name tag</span></span>
+              </label>
+              <label class="decoration-choice">
+                <input class="gift-decoration" type="checkbox" value="sparkles">
+                <span class="decoration-content"><span aria-hidden="true">✧</span><span>Sparkles</span></span>
+              </label>
+              <label class="decoration-choice">
+                <input class="gift-decoration" type="checkbox" value="snowflake">
+                <span class="decoration-content"><span aria-hidden="true">❄</span><span>Snowflake</span></span>
+              </label>
+            </div>
+            <button type="button" class="gift-preview-button" id="preview-gift-box">Preview &amp; open the box <span aria-hidden="true">↗</span></button>
+            <button class="primary-button" type="submit"><span>Leave a little surprise</span><span aria-hidden="true">✧</span></button>
+            <p class="privacy-note"><span aria-hidden="true">♧</span> Your note stays wrapped until Christmas Day.</p>
+          </form>
+          <button type="button" class="text-button own-tree-button" id="create-own-tree">Want a tree of your own? Create one</button>
+        </section>
+
+        <section class="empty-state hidden" id="empty-state">
+          <div class="empty-icon" aria-hidden="true">✧</div>
+          <h3>This tree hasn't arrived here yet</h3>
+          <p id="empty-state-copy">Tree links work across devices once online storage is connected. For now, open the link in the same browser where the tree was created.</p>
+        </section>
+
+        <p class="storage-notice"><span class="notice-dot"></span> <span id="storage-notice-text">First look · This version saves on this device. Online sharing is the next step.</span></p>
+      </div>
+    </section>
+
+    <section class="how-it-works" aria-label="How it works">
+      <div class="how-item"><span class="how-number">01</span><div><h3>Make it yours</h3><p>Choose your tree's look and give it a name.</p></div></div>
+      <span class="how-divider" aria-hidden="true"></span>
+      <div class="how-item"><span class="how-number">02</span><div><h3>Share the magic</h3><p>Your people leave a gift and a note.</p></div></div>
+      <span class="how-divider" aria-hidden="true"></span>
+      <div class="how-item"><span class="how-number">03</span><div><h3>Open on the 25th</h3><p>Your gifts and their notes are yours to unwrap.</p></div></div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><span>Made for the moments that matter.</span><span>✳ &nbsp; A little evergreen magic</span><span>3D powered by <a href="https://github.com/mrdoob/three.js/blob/r128/LICENSE" target="_blank" rel="noreferrer">Three.js · MIT</a></span></footer>
+  <div class="gift-preview-overlay hidden" id="gift-preview-overlay" aria-hidden="true">
+    <section class="gift-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="gift-preview-title">
+      <button class="gift-preview-close" id="close-gift-preview" type="button" aria-label="Close gift preview">×</button>
+      <p class="section-kicker">A LITTLE SOMETHING FOR <span id="preview-recipient">YOU</span></p>
+      <h2 id="gift-preview-title">Your gift, all dressed up</h2>
+      <p class="gift-preview-intro">Make it yours, then open a little preview.</p>
+      <div class="gift-preview-scene" id="gift-preview-scene">
+        <div class="gift-preview-glow"></div>
+        <div class="gift-preview-box has-ribbon has-bow" id="gift-preview-box" data-wrap="cranberry">
+          <div class="gift-preview-body">
+            <span class="preview-face preview-front">
+              <span class="preview-box-tag" id="preview-box-tag"></span>
+              <span class="preview-box-sparkles">✧　✦</span>
+              <span class="preview-box-snowflake">❄</span>
+            </span>
+            <span class="preview-face preview-interior"></span>
+            <span class="preview-face preview-back"></span>
+            <span class="preview-face preview-left"></span>
+            <span class="preview-face preview-right"></span>
+            <span class="preview-face preview-bottom"></span>
+          </div>
+          <div class="preview-surprise"><span>✧</span><small>A little surprise for you</small></div>
+          <div class="gift-preview-lid">
+            <span class="preview-lid-face preview-lid-top"></span>
+            <span class="preview-lid-face preview-lid-front"></span>
+            <span class="preview-lid-face preview-lid-back"></span>
+            <span class="preview-lid-face preview-lid-left"></span>
+            <span class="preview-lid-face preview-lid-right"></span>
+            <span class="preview-lid-bow"></span>
+            <span class="preview-lid-ribbon"></span>
+          </div>
+        </div>
+      </div>
+      <button class="primary-button gift-preview-open-button" id="open-gift-preview" type="button" aria-expanded="false">
+        <span>Open the gift box</span><span aria-hidden="true">✧</span>
+      </button>
+      <p class="privacy-note"><span aria-hidden="true">♧</span> Preview only — your personal note stays wrapped until December 25.</p>
+    </section>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
