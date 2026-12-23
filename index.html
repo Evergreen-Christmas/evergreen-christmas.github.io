@@ -20,6 +20,20 @@
 <body>
   <div class="ambient ambient-one" aria-hidden="true"></div>
   <div class="ambient ambient-two" aria-hidden="true"></div>
+  <div class="snowfall" aria-hidden="true">
+    <span class="snowflake flake-one">❄</span>
+    <span class="snowflake flake-two">✦</span>
+    <span class="snowflake flake-three">❄</span>
+    <span class="snowflake flake-four">✧</span>
+    <span class="snowflake flake-five">❄</span>
+    <span class="snowflake flake-six">✦</span>
+    <span class="snowflake flake-seven">❄</span>
+    <span class="snowflake flake-eight">✧</span>
+    <span class="snowflake flake-nine">❄</span>
+    <span class="snowflake flake-ten">✦</span>
+    <span class="snowflake flake-eleven">❄</span>
+    <span class="snowflake flake-twelve">✧</span>
+  </div>
   <header class="site-header">
     <a class="brand" href="./" aria-label="Evergreen home">
       <span class="brand-mark" aria-hidden="true">✳</span>
@@ -48,6 +62,7 @@
         <div class="tree-stage theme-forest" id="tree-stage">
           <div class="tree-3d" id="tree-3d" aria-label="Interactive 3D Christmas tree. Drag to rotate it 360 degrees." role="img"></div>
           <button class="reset-tree-view" id="reset-tree-view" type="button" aria-label="Reset tree view">↻</button>
+          <button class="fullscreen-tree-button" id="fullscreen-tree" type="button" aria-label="View tree full screen" title="View full screen to capture a tree status">⛶</button>
           <span class="tree-viewer-hint">DRAG TO EXPLORE 360°</span>
           <div class="stage-glow"></div>
           <div class="snow snow-a" aria-hidden="true">✦</div>
@@ -84,7 +99,7 @@
             <p class="section-kicker">LET'S MAKE IT YOURS</p>
             <h2 id="controls-title">Create your tree</h2>
           </div>
-          <span class="step-number">01 <span>/ 03</span></span>
+          <span class="step-number"><span id="step-number-current">01</span><span class="step-number-total">/ 03</span></span>
         </div>
 
         <form id="tree-form" class="form-section">
@@ -185,56 +200,71 @@
         <section class="gift-tools hidden" id="gift-tools">
           <div class="recipient-note"><span class="recipient-sparkle">✧</span><span id="recipient-message"></span></div>
           <form id="gift-form" class="form-section">
-            <label class="field-label" for="sender-name">Your name</label>
-            <input id="sender-name" name="senderName" type="text" maxlength="32" placeholder="Who is this from?" required>
-            <label class="field-label second-field" for="gift-note">A little note for them</label>
-            <textarea id="gift-note" name="message" maxlength="500" rows="3" placeholder="Write something from the heart..."></textarea>
-            <p class="field-label theme-label">Choose your wrapping</p>
-            <div class="wrap-options" role="group" aria-label="Choose gift wrapping">
-              <button type="button" class="wrap-choice selected" data-wrap="cranberry" aria-label="Cranberry wrapping" aria-pressed="true"><span class="wrap-swatch wrap-cranberry"></span></button>
-              <button type="button" class="wrap-choice" data-wrap="pine" aria-label="Pine wrapping" aria-pressed="false"><span class="wrap-swatch wrap-pine"></span></button>
-              <button type="button" class="wrap-choice" data-wrap="gold" aria-label="Gold wrapping" aria-pressed="false"><span class="wrap-swatch wrap-gold"></span></button>
-              <button type="button" class="wrap-choice" data-wrap="blue" aria-label="Blue wrapping" aria-pressed="false"><span class="wrap-swatch wrap-blue"></span></button>
-              <button type="button" class="wrap-choice" data-wrap="silver" aria-label="Silver wrapping" aria-pressed="false"><span class="wrap-swatch wrap-silver"></span></button>
+            <div class="gift-step" data-gift-step="1">
+              <label class="field-label" for="sender-name">Your name</label>
+              <input id="sender-name" name="senderName" type="text" maxlength="32" placeholder="Who is this from?" autocomplete="name" required>
+              <label class="field-label second-field" for="gift-note">A little note for them</label>
+              <textarea id="gift-note" name="message" maxlength="500" rows="3" placeholder="Write something from the heart..."></textarea>
             </div>
-            <p class="field-label decoration-label gift-shape-label">Choose your gift box shape</p>
-            <div class="gift-shape-options" role="group" aria-label="Choose gift box shape">
-              <button type="button" class="gift-shape-choice" data-shape="cube" aria-pressed="false">
-                <span class="gift-shape-icon shape-icon-cube" aria-hidden="true"></span><span>Cube</span>
-              </button>
-              <button type="button" class="gift-shape-choice selected" data-shape="cuboid" aria-pressed="true">
-                <span class="gift-shape-icon shape-icon-cuboid" aria-hidden="true"></span><span>Cuboid</span>
-              </button>
-              <button type="button" class="gift-shape-choice" data-shape="cylinder" aria-pressed="false">
-                <span class="gift-shape-icon shape-icon-cylinder" aria-hidden="true"></span><span>Cylinder</span>
-              </button>
+            <div class="gift-step hidden" data-gift-step="2">
+              <p class="field-label theme-label">Choose your wrapping</p>
+              <div class="wrap-options" role="group" aria-label="Choose gift wrapping">
+                <button type="button" class="wrap-choice selected" data-wrap="cranberry" aria-label="Cranberry wrapping" aria-pressed="true"><span class="wrap-swatch wrap-cranberry"></span></button>
+                <button type="button" class="wrap-choice" data-wrap="pine" aria-label="Pine wrapping" aria-pressed="false"><span class="wrap-swatch wrap-pine"></span></button>
+                <button type="button" class="wrap-choice" data-wrap="gold" aria-label="Gold wrapping" aria-pressed="false"><span class="wrap-swatch wrap-gold"></span></button>
+                <button type="button" class="wrap-choice" data-wrap="blue" aria-label="Blue wrapping" aria-pressed="false"><span class="wrap-swatch wrap-blue"></span></button>
+                <button type="button" class="wrap-choice" data-wrap="silver" aria-label="Silver wrapping" aria-pressed="false"><span class="wrap-swatch wrap-silver"></span></button>
+              </div>
+              <p class="field-label decoration-label gift-shape-label">Choose your gift box shape</p>
+              <div class="gift-shape-options" role="group" aria-label="Choose gift box shape">
+                <button type="button" class="gift-shape-choice" data-shape="cube" aria-pressed="false">
+                  <span class="gift-shape-icon shape-icon-cube" aria-hidden="true"></span><span>Cube</span>
+                </button>
+                <button type="button" class="gift-shape-choice selected" data-shape="cuboid" aria-pressed="true">
+                  <span class="gift-shape-icon shape-icon-cuboid" aria-hidden="true"></span><span>Cuboid</span>
+                </button>
+                <button type="button" class="gift-shape-choice" data-shape="cylinder" aria-pressed="false">
+                  <span class="gift-shape-icon shape-icon-cylinder" aria-hidden="true"></span><span>Cylinder</span>
+                </button>
+              </div>
+              <p class="field-label decoration-label gift-decoration-label">Dress up your gift box</p>
+              <div class="decoration-options gift-decoration-options" role="group" aria-label="Choose gift box decorations">
+                <label class="decoration-choice">
+                  <input class="gift-decoration" type="checkbox" value="ribbon" checked>
+                  <span class="decoration-content"><span aria-hidden="true">〰</span><span>Ribbon</span></span>
+                </label>
+                <label class="decoration-choice">
+                  <input class="gift-decoration" type="checkbox" value="bow" checked>
+                  <span class="decoration-content"><span aria-hidden="true">✿</span><span>Bow</span></span>
+                </label>
+                <label class="decoration-choice">
+                  <input class="gift-decoration" type="checkbox" value="tag">
+                  <span class="decoration-content"><span aria-hidden="true">▱</span><span>Name tag</span></span>
+                </label>
+                <label class="decoration-choice">
+                  <input class="gift-decoration" type="checkbox" value="sparkles">
+                  <span class="decoration-content"><span aria-hidden="true">✧</span><span>Sparkles</span></span>
+                </label>
+                <label class="decoration-choice">
+                  <input class="gift-decoration" type="checkbox" value="snowflake">
+                  <span class="decoration-content"><span aria-hidden="true">❄</span><span>Snowflake</span></span>
+                </label>
+              </div>
             </div>
-            <p class="field-label decoration-label gift-decoration-label">Dress up your gift box</p>
-            <div class="decoration-options gift-decoration-options" role="group" aria-label="Choose gift box decorations">
-              <label class="decoration-choice">
-                <input class="gift-decoration" type="checkbox" value="ribbon" checked>
-                <span class="decoration-content"><span aria-hidden="true">〰</span><span>Ribbon</span></span>
-              </label>
-              <label class="decoration-choice">
-                <input class="gift-decoration" type="checkbox" value="bow" checked>
-                <span class="decoration-content"><span aria-hidden="true">✿</span><span>Bow</span></span>
-              </label>
-              <label class="decoration-choice">
-                <input class="gift-decoration" type="checkbox" value="tag">
-                <span class="decoration-content"><span aria-hidden="true">▱</span><span>Name tag</span></span>
-              </label>
-              <label class="decoration-choice">
-                <input class="gift-decoration" type="checkbox" value="sparkles">
-                <span class="decoration-content"><span aria-hidden="true">✧</span><span>Sparkles</span></span>
-              </label>
-              <label class="decoration-choice">
-                <input class="gift-decoration" type="checkbox" value="snowflake">
-                <span class="decoration-content"><span aria-hidden="true">❄</span><span>Snowflake</span></span>
-              </label>
+            <div class="gift-step hidden" data-gift-step="3">
+              <div class="gift-review-card">
+                <p class="section-kicker">READY TO TUCK UNDER THE TREE</p>
+                <p id="gift-review-summary"></p>
+                <p class="privacy-note"><span aria-hidden="true">♧</span> Your note stays wrapped until Christmas Day.</p>
+              </div>
+              <button type="button" class="gift-preview-button" id="preview-gift-box">Preview &amp; open the box <span aria-hidden="true">↗</span></button>
             </div>
-            <button type="button" class="gift-preview-button" id="preview-gift-box">Preview &amp; open the box <span aria-hidden="true">↗</span></button>
-            <button class="primary-button" type="submit"><span>Leave a little surprise</span><span aria-hidden="true">✧</span></button>
-            <p class="privacy-note"><span aria-hidden="true">♧</span> Your note stays wrapped until Christmas Day.</p>
+            <div class="gift-step-navigation">
+              <button type="button" class="text-button hidden" id="gift-step-back">Back</button>
+              <span class="gift-step-hint" id="gift-step-hint">First, add your name and a little note.</span>
+              <button type="button" class="primary-button" id="gift-step-next"><span id="gift-step-next-label">Choose the wrapping</span><span aria-hidden="true">→</span></button>
+              <button class="primary-button hidden" type="submit" id="gift-submit"><span>Leave a little surprise</span><span aria-hidden="true">✧</span></button>
+            </div>
           </form>
           <button type="button" class="text-button own-tree-button" id="create-own-tree">Want a tree of your own? Create one</button>
         </section>
@@ -296,6 +326,24 @@
         <span>Open the gift box</span><span aria-hidden="true">✧</span>
       </button>
       <p class="privacy-note"><span aria-hidden="true">♧</span> Preview only — your personal note stays wrapped until December 25.</p>
+    </section>
+  </div>
+  <div class="gift-opening-overlay hidden" id="gift-opening-overlay" aria-hidden="true">
+    <section class="gift-opening-dialog" role="dialog" aria-modal="true" aria-labelledby="gift-opening-title">
+      <button class="gift-preview-close" id="close-gift-opening" type="button" aria-label="Close Christmas gifts">×</button>
+      <p class="section-kicker" id="gift-opening-progress">CHRISTMAS DAY</p>
+      <h2 id="gift-opening-title">A little surprise for you</h2>
+      <div class="gift-opening-box" id="gift-opening-box" aria-hidden="true">
+        <span class="gift-opening-bow">✿</span>
+        <span class="gift-opening-lid"></span>
+        <span class="gift-opening-body"></span>
+      </div>
+      <div class="gift-opening-message hidden" id="gift-opening-message" aria-live="polite">
+        <p class="gift-opening-sender" id="gift-opening-sender"></p>
+        <p class="gift-opening-note" id="gift-opening-note"></p>
+      </div>
+      <ol class="gift-sender-list hidden" id="gift-sender-list" aria-label="Everyone who sent a gift"></ol>
+      <button class="primary-button gift-opening-action" id="gift-opening-action" type="button">Unwrap your first gift</button>
     </section>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

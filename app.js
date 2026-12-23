@@ -4,6 +4,7 @@
   var STORAGE_KEY = "evergreen-trees-v1";
   var OWNER_KEY = "evergreen-owner-v1";
   var OWNER_CODE_PREFIX = "evergreen-owner-code-v1:";
+  var GIFT_REVEAL_PROGRESS_PREFIX = "evergreen-gifts-opened-v1:";
   var DEFAULT_TREE_DECORATIONS = { lights: true, garland: false, baubles: true, candyCanes: false, snowflakes: false };
   var DEFAULT_GIFT_DECORATIONS = { ribbon: true, bow: true, tag: false, sparkles: false, snowflake: false };
   var GIFT_SHAPES = ["cube", "cuboid", "cylinder"];
@@ -24,6 +25,10 @@
   var currentOwnerCode = null;
   var supabaseClient = null;
   var cloudConfigured = false;
+  var currentGiftStep = 1;
+  var giftSubmitting = false;
+  var giftSubmittedThisVisit = false;
+  var giftOpeningState = { gifts: [], index: 0, opened: false, summary: false };
 
   var elements = {
     stage: document.getElementById("tree-stage"),
@@ -57,7 +62,24 @@
     giftPreviewBox: document.getElementById("gift-preview-box"),
     previewRecipient: document.getElementById("preview-recipient"),
     previewBoxTag: document.getElementById("preview-box-tag"),
-    previewOpenButton: document.getElementById("open-gift-preview")
+    previewOpenButton: document.getElementById("open-gift-preview"),
+    stepNumberCurrent: document.getElementById("step-number-current"),
+    giftStepBack: document.getElementById("gift-step-back"),
+    giftStepNext: document.getElementById("gift-step-next"),
+    giftStepHint: document.getElementById("gift-step-hint"),
+    giftSubmit: document.getElementById("gift-submit"),
+    giftReviewSummary: document.getElementById("gift-review-summary"),
+    giftOpeningOverlay: document.getElementById("gift-opening-overlay"),
+    giftOpeningDialog: document.querySelector(".gift-opening-dialog"),
+    giftOpeningProgress: document.getElementById("gift-opening-progress"),
+    giftOpeningTitle: document.getElementById("gift-opening-title"),
+    giftOpeningBox: document.getElementById("gift-opening-box"),
+    giftOpeningMessage: document.getElementById("gift-opening-message"),
+    giftOpeningSender: document.getElementById("gift-opening-sender"),
+    giftOpeningNote: document.getElementById("gift-opening-note"),
+    giftSenderList: document.getElementById("gift-sender-list"),
+    giftOpeningAction: document.getElementById("gift-opening-action"),
+    openGiftsButton: document.getElementById("open-gifts")
   };
 
   function readTrees() {
@@ -182,8 +204,37 @@
     elements.restoreOwnerCodeLabel.classList.toggle("hidden", !isCloudMode());
     elements.restoreOwnerCode.required = isCloudMode();
     elements.controlsTitle.textContent = view === "create" ? "Create your tree" : view === "owner" ? "Your tree is ready" : view === "gift" ? "Leave a little gift" : "A little magic awaits";
+    if (view === "gift") {
+      setGiftStep(1);
+    } else {
+      elements.stepNumberCurrent.textContent = view === "owner" ? "02" : "01";
+    }
     if (view === "gift") updateGiftBoxPreview();
     document.getElementById("tree-heading").textContent = view === "create" ? "Your tree is waiting" : view === "empty" ? "Not here just yet" : elements.heading.textContent;
+  }
+
+  function setGiftStep(step) {
+    currentGiftStep = Math.max(1, Math.min(3, step));
+    document.querySelectorAll(".gift-step").forEach(function (section) {
+      section.classList.toggle("hidden", Number(section.dataset.giftStep) !== currentGiftStep);
+    });
+    elements.stepNumberCurrent.textContent = String(currentGiftStep).padStart(2, "0");
+    elements.giftStepBack.classList.toggle("hidden", currentGiftStep === 1);
+    elements.giftStepNext.classList.toggle("hidden", currentGiftStep === 3);
+    document.getElementById("gift-step-next-label").textContent = currentGiftStep === 1
+      ? "Choose the wrapping"
+      : "Review your gift";
+    elements.giftSubmit.classList.toggle("hidden", currentGiftStep !== 3);
+    elements.giftStepHint.textContent = [
+      "First, add your name and a little note.",
+      "Choose wrapping, a shape, and decorations.",
+      "Review it, then leave one gift this visit. Refresh to leave another."
+    ][currentGiftStep - 1];
+    if (currentGiftStep === 3) {
+      elements.giftReviewSummary.textContent = giftSubmittedThisVisit
+        ? "Your little surprise is already tucked under " + safeText(currentTree && currentTree.ownerName, "your friend") + "'s tree."
+        : "Your gift for " + safeText(currentTree && currentTree.ownerName, "someone special") + " is ready.";
+    }
   }
 
   function setTheme(theme) {
@@ -431,8 +482,150 @@
   }
 
   function isChristmasDay() {
-    var now = new Date();
-    return now.getMonth() === 11 && now.getDate() === 25;
+    var parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Colombo",
+      month: "numeric",
+      day: "numeric"
+    }).formatToParts(new Date());
+    var month = parts.find(function (part) { return part.type === "month"; });
+    var day = parts.find(function (part) { return part.type === "day"; });
+    return month && month.value === "12" && day && day.value === "25";
+  }
+
+  function getOpenedGiftCount(treeId) {
+    try {
+      var savedCount = localStorage.getItem(GIFT_REVEAL_PROGRESS_PREFIX + treeId);
+      if (savedCount === null) return 0;
+      if (!/^\d+$/.test(savedCount)) {
+        showToast("Saved gift-opening progress is invalid. The reveal will start again.");
+        return 0;
+      }
+      var count = Number(savedCount);
+      if (!Number.isSafeInteger(count)) {
+        showToast("Saved gift-opening progress is invalid. The reveal will start again.");
+        return 0;
+      }
+      return count;
+    } catch (error) {
+      showToast("Couldn't read saved gift-opening progress.");
+      return 0;
+    }
+  }
+
+  function saveOpenedGiftCount(treeId, count) {
+    try {
+      localStorage.setItem(GIFT_REVEAL_PROGRESS_PREFIX + treeId, String(count));
+      return true;
+    } catch (error) {
+      showToast("Couldn't save gift-opening progress on this device.");
+      return false;
+    }
+  }
+
+  function updateOpenGiftsButton(tree) {
+    if (!tree) return;
+    if (!isChristmasDay()) {
+      elements.openGiftsButton.disabled = true;
+      elements.openGiftsButton.textContent = "Gifts are wrapped until December 25";
+      return;
+    }
+    elements.openGiftsButton.disabled = false;
+    var gifts = Array.isArray(tree.gifts) ? tree.gifts : [];
+    var openedCount = getOpenedGiftCount(tree.id);
+    if (gifts.length > 0 && openedCount >= gifts.length) {
+      elements.openGiftsButton.textContent = "View sender names";
+    } else if (openedCount > 0) {
+      elements.openGiftsButton.textContent = "Open new Christmas gifts";
+    } else {
+      elements.openGiftsButton.textContent = "Open your Christmas gifts";
+    }
+  }
+
+  function renderGiftReveal() {
+    var gifts = giftOpeningState.gifts;
+    var gift = gifts[giftOpeningState.index];
+    var isSummary = giftOpeningState.summary;
+    elements.giftOpeningDialog.classList.toggle("is-summary", isSummary);
+    elements.giftOpeningProgress.textContent = isSummary
+      ? "ALL " + gifts.length + " GIFTS OPENED"
+      : "GIFT " + (giftOpeningState.index + 1) + " OF " + gifts.length;
+    elements.giftOpeningTitle.textContent = isSummary ? "Every little gift, opened" : "A little surprise for you";
+    elements.giftOpeningBox.classList.toggle("is-open", giftOpeningState.opened);
+    elements.giftOpeningBox.dataset.wrap = gift && gift.wrap ? gift.wrap : "cranberry";
+    elements.giftOpeningBox.classList.toggle("hidden", isSummary);
+    elements.giftOpeningMessage.classList.toggle("hidden", isSummary || !giftOpeningState.opened);
+    elements.giftSenderList.classList.toggle("hidden", !isSummary);
+    elements.giftSenderList.replaceChildren();
+
+    if (isSummary) {
+      gifts.forEach(function (item) {
+        var sender = document.createElement("li");
+        sender.textContent = safeText(item.senderName, "Someone special");
+        elements.giftSenderList.appendChild(sender);
+      });
+      elements.giftOpeningAction.textContent = "Close";
+      return;
+    }
+
+    if (giftOpeningState.opened) {
+      elements.giftOpeningSender.textContent = "From " + safeText(gift.senderName, "someone special");
+      elements.giftOpeningNote.textContent = safeText(gift.message, "A little Christmas love, just for you.");
+      elements.giftOpeningAction.textContent = giftOpeningState.index === gifts.length - 1
+        ? "See everyone who sent a gift"
+        : "Next gift";
+    } else {
+      elements.giftOpeningAction.textContent = "Unwrap gift " + (giftOpeningState.index + 1);
+    }
+  }
+
+  function openGiftReveal(gifts, openedCount) {
+    var startIndex = Math.min(gifts.length, Math.max(0, Number.isInteger(openedCount) ? openedCount : 0));
+    giftOpeningState = {
+      gifts: gifts.slice(),
+      index: startIndex,
+      opened: false,
+      summary: startIndex === gifts.length
+    };
+    elements.giftOpeningOverlay.classList.remove("hidden");
+    elements.giftOpeningOverlay.setAttribute("aria-hidden", "false");
+    elements.stepNumberCurrent.textContent = "03";
+    renderGiftReveal();
+    elements.giftOpeningAction.focus();
+  }
+
+  function closeGiftReveal() {
+    elements.giftOpeningOverlay.classList.add("hidden");
+    elements.giftOpeningOverlay.setAttribute("aria-hidden", "true");
+    elements.openGiftsButton.focus();
+    elements.stepNumberCurrent.textContent = "02";
+  }
+
+  function markGiftListOpened() {
+    var treeId = currentTree && currentTree.id;
+    if (!treeId) return;
+    var saved = saveOpenedGiftCount(treeId, giftOpeningState.gifts.length);
+    elements.openGiftsButton.disabled = false;
+    elements.openGiftsButton.textContent = "View sender names";
+    if (saved) updateOpenGiftsButton(currentTree);
+  }
+
+  function advanceGiftReveal() {
+    if (giftOpeningState.summary) {
+      closeGiftReveal();
+      return;
+    }
+    if (!giftOpeningState.opened) {
+      giftOpeningState.opened = true;
+      if (giftOpeningState.index === giftOpeningState.gifts.length - 1) {
+        markGiftListOpened();
+      }
+    } else if (giftOpeningState.index < giftOpeningState.gifts.length - 1) {
+      giftOpeningState.index += 1;
+      giftOpeningState.opened = false;
+    } else {
+      giftOpeningState.summary = true;
+    }
+    renderGiftReveal();
   }
 
   async function openGifts() {
@@ -466,10 +659,8 @@
       return;
     }
 
-    var message = gifts.map(function (gift) {
-      return "From " + safeText(gift.senderName, "someone special") + ": “" + safeText(gift.message, "A little Christmas love, just for you.") + "”";
-    }).join("\n\n");
-    window.alert("Your Christmas surprises\n\n" + message);
+    updateOpenGiftsButton(currentTree);
+    openGiftReveal(gifts, getOpenedGiftCount(currentTree.id));
   }
 
   function showOwnerView(tree, ownerCode) {
@@ -478,6 +669,7 @@
     renderTree(tree);
     setView("owner");
     elements.shareUrl.textContent = makeShareUrl(tree.id);
+    updateOpenGiftsButton(tree);
     elements.ownerId.textContent = tree.id;
     elements.ownerIdHelp.textContent = isCloudMode()
       ? "Use this ID together with your private recovery code to restore your tree."
@@ -548,12 +740,10 @@
         var localOwnerId = getSavedOwnerId();
         isOwnerView = localOwnerId === treeId;
         currentOwnerCode = null;
-        renderTree(sharedTree);
         if (isOwnerView) {
-          setView("owner");
-          elements.shareUrl.textContent = makeShareUrl(treeId);
-          elements.ownerId.textContent = treeId;
+          showOwnerView(sharedTree);
         } else {
+          renderTree(sharedTree);
           setView("gift");
           elements.recipientMessage.textContent = "A little surprise for " + safeText(sharedTree.ownerName, "someone special") + ".";
         }
@@ -649,6 +839,38 @@
       if (treeViewer) treeViewer.reset();
     });
 
+    var fullscreenTreeButton = document.getElementById("fullscreen-tree");
+    function updateFullscreenButton() {
+      var isFullscreen = document.fullscreenElement === elements.stage;
+      fullscreenTreeButton.textContent = isFullscreen ? "×" : "⛶";
+      fullscreenTreeButton.setAttribute("aria-label", isFullscreen ? "Exit full screen tree" : "View tree full screen");
+      fullscreenTreeButton.title = isFullscreen ? "Exit full screen" : "View full screen to capture a tree status";
+    }
+    fullscreenTreeButton.addEventListener("click", function () {
+      var request = null;
+      if (document.fullscreenElement === elements.stage) {
+        request = document.exitFullscreen ? document.exitFullscreen() : null;
+      } else if (elements.stage.requestFullscreen) {
+        request = elements.stage.requestFullscreen();
+      }
+      if (!request) {
+        showToast("Full screen isn't available in this browser.");
+        return;
+      }
+      request.catch(function () {
+        showToast("Couldn't open the tree in full screen.");
+      });
+    });
+    document.addEventListener("fullscreenchange", updateFullscreenButton);
+
+    elements.giftStepNext.addEventListener("click", function () {
+      if (currentGiftStep === 1 && !document.getElementById("sender-name").reportValidity()) return;
+      setGiftStep(currentGiftStep + 1);
+    });
+    elements.giftStepBack.addEventListener("click", function () {
+      setGiftStep(currentGiftStep - 1);
+    });
+
     document.querySelectorAll(".theme-choice").forEach(function (button) {
       button.addEventListener("click", function () {
         setTheme(button.dataset.theme);
@@ -704,12 +926,20 @@
     });
 
     document.getElementById("close-gift-preview").addEventListener("click", closeGiftBoxPreview);
+    document.getElementById("close-gift-opening").addEventListener("click", closeGiftReveal);
+    elements.giftOpeningAction.addEventListener("click", advanceGiftReveal);
     elements.giftPreviewOverlay.addEventListener("click", function (event) {
       if (event.target === elements.giftPreviewOverlay) closeGiftBoxPreview();
+    });
+    elements.giftOpeningOverlay.addEventListener("click", function (event) {
+      if (event.target === elements.giftOpeningOverlay) closeGiftReveal();
     });
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && !elements.giftPreviewOverlay.classList.contains("hidden")) {
         closeGiftBoxPreview();
+      }
+      if (event.key === "Escape" && !elements.giftOpeningOverlay.classList.contains("hidden")) {
+        closeGiftReveal();
       }
     });
 
@@ -928,8 +1158,19 @@
     document.getElementById("gift-form").addEventListener("submit", async function (event) {
       event.preventDefault();
       if (!currentTree || isOwnerView) return;
+      if (currentGiftStep !== 3) {
+        if (currentGiftStep === 1 && !document.getElementById("sender-name").reportValidity()) return;
+        setGiftStep(currentGiftStep + 1);
+        return;
+      }
+      if (giftSubmittedThisVisit) {
+        showToast("You've already left a gift on this visit. Refresh this page if you'd like to leave another.");
+        return;
+      }
+      if (giftSubmitting) return;
       var senderName = document.getElementById("sender-name").value.trim();
       if (!senderName) {
+        setGiftStep(1);
         document.getElementById("sender-name").focus();
         return;
       }
@@ -940,41 +1181,63 @@
         decorations: getGiftDecorationOptions(),
         createdAt: new Date().toISOString()
       };
+      giftSubmitting = true;
+      elements.giftSubmit.disabled = true;
+      elements.giftSubmit.querySelector("span").textContent = "Tucking it under the tree...";
       if (isCloudMode()) {
+        var savedGift;
         try {
-          await callRpc("evergreen_leave_gift", {
+          savedGift = await callRpc("evergreen_leave_gift", {
             p_tree_id: currentTree.id,
             p_sender_name: gift.senderName,
             p_message: gift.message,
             p_wrap: gift.wrap,
             p_decorations: gift.decorations
           });
-          var publicTree = await callRpc("evergreen_public_tree", { p_id: currentTree.id });
-          currentTree = publicTree;
         } catch (error) {
+          giftSubmitting = false;
+          elements.giftSubmit.disabled = false;
+          elements.giftSubmit.querySelector("span").textContent = "Leave a little surprise";
           showToast("Couldn't leave your gift: " + error.message);
           return;
         }
+        if (!Array.isArray(currentTree.gifts)) currentTree.gifts = [];
+        currentTree.gifts.push({
+          wrap: gift.wrap,
+          decorations: gift.decorations,
+          createdAt: savedGift && savedGift.createdAt ? savedGift.createdAt : gift.createdAt
+        });
         renderGifts(currentTree.gifts);
       } else {
         var trees = readTrees();
         var tree = trees[currentTree.id];
         if (!tree) {
+          giftSubmitting = false;
+          elements.giftSubmit.disabled = false;
+          elements.giftSubmit.querySelector("span").textContent = "Leave a little surprise";
           showToast("This tree is no longer saved in this browser.");
           return;
         }
         if (!Array.isArray(tree.gifts)) tree.gifts = [];
         tree.gifts.push(gift);
-        if (!saveTrees(trees)) return;
+        if (!saveTrees(trees)) {
+          giftSubmitting = false;
+          elements.giftSubmit.disabled = false;
+          elements.giftSubmit.querySelector("span").textContent = "Leave a little surprise";
+          return;
+        }
         currentTree = tree;
         renderGifts(tree.gifts);
       }
-      document.getElementById("gift-form").reset();
-      selectWrap("cranberry");
-      selectGiftShape("cuboid");
-      updateGiftBoxPreview();
+      giftSubmitting = false;
+      giftSubmittedThisVisit = true;
+      document.querySelectorAll("#gift-form input, #gift-form textarea, #gift-form button").forEach(function (control) {
+        control.disabled = true;
+      });
+      setGiftStep(3);
+      elements.giftSubmit.querySelector("span").textContent = "Your gift is under the tree";
       elements.stageGiftPreview.classList.add("hidden");
-      showToast("Your gift is tucked under the tree.");
+      showToast("Your gift is tucked under the tree. Refresh this page if you'd like to leave another.");
     });
 
     var openGiftsButton = document.getElementById("open-gifts");

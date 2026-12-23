@@ -25,7 +25,7 @@ The site stays in local-only mode until Supabase is configured. The browser key 
 
 GitHub Pages requires a public repository for GitHub Free accounts. The Supabase URL and public/anon key are frontend configuration, not service credentials; never add a service-role key or private recovery code to the repository.
 
-The private recovery code is separate from the share link. Anyone with the code can manage that tree, so keep it private and save a copy. Gift notes are returned by the database only to a valid owner code on December 25 in Sri Lanka time. Public visitors can see gift-box styling, not sender names or notes.
+The private recovery code is separate from the share link. Anyone with the code can manage that tree, so keep it private and save a copy. Gift notes are returned by the database only to a valid owner code on December 25 in Sri Lanka time. The owner opens gifts one at a time in the order they were left; the full sender list appears after all gifts have been opened. After the last gift is opened, the button changes to show that list directly. Completion progress is a single count saved in the owner's browser, not in the database; opening the tree on another device starts the reveal again. Public visitors can see gift-box styling, not sender names or notes. Guests can leave one gift per page visit; refreshing starts a new visit.
 
 Gift box shape (cube, cuboid, or cylinder) is saved in the existing boolean decoration settings, so adding or choosing a gift shape does not require a Supabase schema change. Gift decorations are repeated around the box's outer sides.
 
