@@ -197,6 +197,18 @@
               <button type="button" class="wrap-choice" data-wrap="blue" aria-label="Blue wrapping" aria-pressed="false"><span class="wrap-swatch wrap-blue"></span></button>
               <button type="button" class="wrap-choice" data-wrap="silver" aria-label="Silver wrapping" aria-pressed="false"><span class="wrap-swatch wrap-silver"></span></button>
             </div>
+            <p class="field-label decoration-label gift-shape-label">Choose your gift box shape</p>
+            <div class="gift-shape-options" role="group" aria-label="Choose gift box shape">
+              <button type="button" class="gift-shape-choice" data-shape="cube" aria-pressed="false">
+                <span class="gift-shape-icon shape-icon-cube" aria-hidden="true"></span><span>Cube</span>
+              </button>
+              <button type="button" class="gift-shape-choice selected" data-shape="cuboid" aria-pressed="true">
+                <span class="gift-shape-icon shape-icon-cuboid" aria-hidden="true"></span><span>Cuboid</span>
+              </button>
+              <button type="button" class="gift-shape-choice" data-shape="cylinder" aria-pressed="false">
+                <span class="gift-shape-icon shape-icon-cylinder" aria-hidden="true"></span><span>Cylinder</span>
+              </button>
+            </div>
             <p class="field-label decoration-label gift-decoration-label">Dress up your gift box</p>
             <div class="decoration-options gift-decoration-options" role="group" aria-label="Choose gift box decorations">
               <label class="decoration-choice">
@@ -255,7 +267,7 @@
       <p class="gift-preview-intro">Make it yours, then open a little preview.</p>
       <div class="gift-preview-scene" id="gift-preview-scene">
         <div class="gift-preview-glow"></div>
-        <div class="gift-preview-box has-ribbon has-bow" id="gift-preview-box" data-wrap="cranberry">
+        <div class="gift-preview-box has-ribbon has-bow" id="gift-preview-box" data-wrap="cranberry" data-shape="classic">
           <div class="gift-preview-body">
             <span class="preview-face preview-front">
               <span class="preview-box-tag" id="preview-box-tag"></span>

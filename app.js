@@ -6,6 +6,7 @@
   var OWNER_CODE_PREFIX = "evergreen-owner-code-v1:";
   var DEFAULT_TREE_DECORATIONS = { lights: true, garland: false, baubles: true, candyCanes: false, snowflakes: false };
   var DEFAULT_GIFT_DECORATIONS = { ribbon: true, bow: true, tag: false, sparkles: false, snowflake: false };
+  var GIFT_SHAPES = ["cube", "cuboid", "cylinder"];
   var ORNAMENT_POSITIONS = [
     [44, 27], [31, 45], [61, 43], [48, 54], [24, 66],
     [73, 65], [40, 73], [58, 76], [33, 84], [68, 85],
@@ -13,6 +14,7 @@
   ];
   var selectedTheme = "forest";
   var selectedWrap = "cranberry";
+  var selectedGiftShape = "classic";
   var toastTimer;
   var currentTree = null;
   var isOwnerView = false;
@@ -217,12 +219,14 @@
     var decorations = getDecorationOptions(".gift-decoration", DEFAULT_GIFT_DECORATIONS);
     var recipient = currentTree ? safeText(currentTree.ownerName, "YOU").toUpperCase() : "YOU";
     elements.giftPreviewBox.dataset.wrap = selectedWrap;
+    elements.giftPreviewBox.dataset.shape = selectedGiftShape;
     elements.giftPreviewBox.classList.toggle("has-ribbon", decorations.ribbon);
     elements.giftPreviewBox.classList.toggle("has-bow", decorations.bow);
     elements.giftPreviewBox.classList.toggle("has-tag", decorations.tag);
     elements.giftPreviewBox.classList.toggle("has-sparkles", decorations.sparkles);
     elements.giftPreviewBox.classList.toggle("has-snowflake", decorations.snowflake);
     elements.stageGiftBox.dataset.wrap = selectedWrap;
+    elements.stageGiftBox.dataset.shape = selectedGiftShape;
     elements.stageGiftBox.classList.toggle("has-ribbon", decorations.ribbon);
     elements.stageGiftBox.classList.toggle("has-bow", decorations.bow);
     elements.stageGiftBox.classList.toggle("has-tag", decorations.tag);
@@ -230,7 +234,11 @@
     elements.stageGiftBox.classList.toggle("has-snowflake", decorations.snowflake);
     elements.previewRecipient.textContent = recipient;
     elements.previewBoxTag.textContent = "FOR " + recipient;
-    elements.stageGiftBox.querySelector(".preview-box-tag").textContent = "FOR " + recipient;
+    [elements.giftPreviewBox, elements.stageGiftBox].forEach(function (box) {
+      box.querySelectorAll(".surface-decoration-tag").forEach(function (tag) {
+        tag.textContent = "FOR " + recipient;
+      });
+    });
   }
 
   function closeGiftBoxPreview() {
@@ -256,6 +264,92 @@
   function setGiftDecorationOptions(options) {
     document.querySelectorAll(".gift-decoration").forEach(function (input) {
       input.checked = options && typeof options[input.value] === "boolean" ? options[input.value] : DEFAULT_GIFT_DECORATIONS[input.value];
+    });
+  }
+
+  function getGiftShape(decorations) {
+    if (decorations && decorations.shapeCylinder === true) return "cylinder";
+    if (decorations && decorations.shapeCube === true) return "cube";
+    if (decorations && (decorations.shapeTall === true || decorations.shapeWide === true)) return "cuboid";
+    return "cuboid";
+  }
+
+  function getGiftDecorationOptions() {
+    var decorations = getDecorationOptions(".gift-decoration", DEFAULT_GIFT_DECORATIONS);
+    decorations.shapeCube = selectedGiftShape === "cube";
+    decorations.shapeCuboid = selectedGiftShape === "cuboid";
+    decorations.shapeCylinder = selectedGiftShape === "cylinder";
+    return decorations;
+  }
+
+  function selectGiftShape(shape) {
+    selectedGiftShape = GIFT_SHAPES.indexOf(shape) !== -1 ? shape : "cuboid";
+    document.querySelectorAll(".gift-shape-choice").forEach(function (button) {
+      var selected = button.dataset.shape === selectedGiftShape;
+      button.classList.toggle("selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    updateGiftBoxPreview();
+  }
+
+  function addCylinderPreview(box) {
+    var body = box.querySelector(".gift-preview-body");
+    var cylinderBody = document.createElement("div");
+    cylinderBody.className = "gift-cylinder-body";
+    for (var side = 0; side < 16; side += 1) {
+      var face = document.createElement("span");
+      face.className = "gift-cylinder-side" + (side % 4 === 0 ? " gift-ribbon-panel" : "");
+      face.style.setProperty("--facet-angle", (side * 22.5) + "deg");
+      cylinderBody.appendChild(face);
+    }
+    ["top", "bottom"].forEach(function (sideName) {
+      var cap = document.createElement("span");
+      cap.className = "gift-cylinder-cap gift-cylinder-cap-" + sideName;
+      cylinderBody.appendChild(cap);
+    });
+    body.appendChild(cylinderBody);
+
+    var lid = box.querySelector(".gift-preview-lid");
+    var cylinderLid = document.createElement("div");
+    cylinderLid.className = "gift-cylinder-lid";
+    for (var lidSide = 0; lidSide < 16; lidSide += 1) {
+      var lidFace = document.createElement("span");
+      lidFace.className = "gift-cylinder-side" + (lidSide % 4 === 0 ? " gift-ribbon-panel" : "");
+      lidFace.style.setProperty("--facet-angle", (lidSide * 22.5) + "deg");
+      cylinderLid.appendChild(lidFace);
+    }
+    var lidCap = document.createElement("span");
+    lidCap.className = "gift-cylinder-cap gift-cylinder-cap-top";
+    cylinderLid.appendChild(lidCap);
+    var cylinderBow = document.createElement("span");
+    cylinderBow.className = "gift-cylinder-bow";
+    cylinderLid.appendChild(cylinderBow);
+    lid.appendChild(cylinderLid);
+  }
+
+  function addGiftSurfaceDecorations(box) {
+    var surfaces = box.querySelectorAll(
+      ".preview-front, .preview-back, .preview-left, .preview-right, .preview-lid-top, " +
+      ".gift-cylinder-body .gift-cylinder-side, .gift-cylinder-body .gift-cylinder-cap-top"
+    );
+    surfaces.forEach(function (surface) {
+      var sparkles = document.createElement("span");
+      sparkles.className = "surface-decoration surface-decoration-sparkles";
+      sparkles.textContent = "✧ ✦";
+      var snowflake = document.createElement("span");
+      snowflake.className = "surface-decoration surface-decoration-snowflake";
+      snowflake.textContent = "❄";
+      surface.append(sparkles, snowflake);
+    });
+
+    var tagSurfaces = box.querySelectorAll(
+      ".preview-front, .preview-back, .preview-left, .preview-right, .gift-cylinder-body .gift-ribbon-panel"
+    );
+    tagSurfaces.forEach(function (surface) {
+      var tag = document.createElement("span");
+      tag.className = "surface-decoration surface-decoration-tag";
+      tag.textContent = "FOR YOU";
+      surface.appendChild(tag);
     });
   }
 
@@ -291,12 +385,13 @@
     elements.gifts.replaceChildren();
     gifts.slice(0, 8).forEach(function (gift, index) {
       var box = document.createElement("span");
-      box.className = "gift-box gift-" + (gift.wrap || "cranberry");
       var decorations = gift.decorations && typeof gift.decorations === "object" ? gift.decorations : DEFAULT_GIFT_DECORATIONS;
+      var shape = getGiftShape(decorations);
+      box.className = "gift-box gift-" + (gift.wrap || "cranberry") + " gift-shape-" + shape;
       if (decorations.ribbon === false) box.classList.add("no-ribbon");
       box.style.left = (index * 27 + (index % 2 ? 18 : 1)) + "px";
       box.style.zIndex = String(index % 3);
-      box.setAttribute("aria-label", "Gift wrapped with " + (gift.wrap || "cranberry") + " paper");
+      box.setAttribute("aria-label", shape + " gift wrapped with " + (gift.wrap || "cranberry") + " paper");
       if (decorations.bow !== false) {
         var bow = document.createElement("span");
         bow.className = "bow";
@@ -490,6 +585,8 @@
     }
     setBackendNotice();
 
+    addCylinderPreview(elements.giftPreviewBox);
+    addGiftSurfaceDecorations(elements.giftPreviewBox);
     var stageGiftBox = elements.giftPreviewBox.cloneNode(true);
     stageGiftBox.id = "tree-gift-box";
     stageGiftBox.classList.add("tree-gift-box");
@@ -516,7 +613,7 @@
       stageGiftBox.dataset.pointerY = String(event.clientY);
       stageGiftBox.dataset.rotationX = String(rotationX);
       stageGiftBox.dataset.rotationY = String(rotationY);
-      stageGiftBox.style.transform = "translate(-50%, -39%) rotateX(" + rotationX + "deg) rotateY(" + rotationY + "deg) scale(var(--gift-preview-scale, .48))";
+      stageGiftBox.style.transform = "translate(-50%, -39%) rotateX(" + rotationX + "deg) rotateY(" + rotationY + "deg) scale(var(--gift-preview-scale, .48)) scale3d(var(--gift-shape-x, 1), var(--gift-shape-y, 1), var(--gift-shape-z, 1))";
     });
     stageGiftBox.addEventListener("pointerup", function () {
       stageGiftBox.dataset.dragging = "false";
@@ -535,7 +632,7 @@
       if (event.key === "ArrowDown") rotationX = Math.min(25, rotationX + 10);
       stageGiftBox.dataset.rotationX = String(rotationX);
       stageGiftBox.dataset.rotationY = String(rotationY);
-      stageGiftBox.style.transform = "translate(-50%, -39%) rotateX(" + rotationX + "deg) rotateY(" + rotationY + "deg) scale(var(--gift-preview-scale, .48))";
+      stageGiftBox.style.transform = "translate(-50%, -39%) rotateX(" + rotationX + "deg) rotateY(" + rotationY + "deg) scale(var(--gift-preview-scale, .48)) scale3d(var(--gift-shape-x, 1), var(--gift-shape-y, 1), var(--gift-shape-z, 1))";
     });
 
     if (window.EvergreenTree3D) {
@@ -572,6 +669,13 @@
       });
     });
 
+    document.querySelectorAll(".gift-shape-choice").forEach(function (button) {
+      button.addEventListener("click", function () {
+        selectGiftShape(button.dataset.shape);
+        if (!elements.giftTools.classList.contains("hidden")) elements.stageGiftPreview.classList.remove("hidden");
+      });
+    });
+
     document.querySelectorAll(".gift-decoration").forEach(function (input) {
       input.addEventListener("change", function () {
         updateGiftBoxPreview();
@@ -588,6 +692,7 @@
       if (gift) {
         selectWrap(gift.wrap);
         setGiftDecorationOptions(gift.decorations);
+        selectGiftShape(getGiftShape(gift.decorations));
       }
       openGiftBoxPreview(event.currentTarget);
     });
@@ -832,7 +937,7 @@
         senderName: senderName,
         message: document.getElementById("gift-note").value.trim(),
         wrap: selectedWrap,
-        decorations: getDecorationOptions(".gift-decoration", DEFAULT_GIFT_DECORATIONS),
+        decorations: getGiftDecorationOptions(),
         createdAt: new Date().toISOString()
       };
       if (isCloudMode()) {
@@ -866,6 +971,7 @@
       }
       document.getElementById("gift-form").reset();
       selectWrap("cranberry");
+      selectGiftShape("cuboid");
       updateGiftBoxPreview();
       elements.stageGiftPreview.classList.add("hidden");
       showToast("Your gift is tucked under the tree.");

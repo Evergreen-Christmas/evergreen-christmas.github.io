@@ -36,7 +36,8 @@
     var scene = new THREE.Scene();
     var camera = new THREE.PerspectiveCamera(34, 1, 0.1, 60);
     var cameraDistance = 9.3;
-    var cameraElevation = 0.055;
+    var cameraElevation = 0.18;
+    var giftViewRadius = 0;
     var lookTarget = new THREE.Vector3(0, 2.45, 0);
     var treeRoot = new THREE.Group();
     var decorations = new THREE.Group();
@@ -48,8 +49,8 @@
     var giftGroup = new THREE.Group();
     decorations.add(lightGroup, baubleGroup, garlandGroup, candyCaneGroup, snowflakeGroup);
     treeRoot.add(decorations);
+    treeRoot.add(giftGroup);
     scene.add(treeRoot);
-    scene.add(giftGroup);
 
     scene.add(new THREE.HemisphereLight(0xfff1d7, 0x18251e, 0.32));
     var keyLight = new THREE.DirectionalLight(0xffe6bd, 0.72);
@@ -396,77 +397,189 @@
 
     function setGifts(gifts) {
       while (giftGroup.children.length) giftGroup.remove(giftGroup.children[0]);
-      var items = Array.isArray(gifts) ? gifts.slice(0, 8) : [];
-      cameraDistance = items.length ? 10.5 : 9.3;
-      updateCamera();
-      var boxGeometry = new THREE.BoxGeometry(0.58, 0.42, 0.5);
-      var bandGeometry = new THREE.BoxGeometry(0.065, 0.43, 0.505);
+      var items = Array.isArray(gifts) ? gifts.slice(0, 100) : [];
+      var giftScale = items.length
+        ? Math.max(0.52, Math.min(1.12, 1.12 * Math.sqrt(8 / items.length)))
+        : 1.12;
+      var ringSpacing = Math.max(0.42, 0.78 * giftScale);
+      var ringGap = Math.max(0.46, 0.64 * giftScale);
+      var placements = [];
+      var remaining = items.length;
+      var ringIndex = 0;
+      var outerRadius = 0;
+      while (remaining > 0) {
+        var radius = 1.55 + ringIndex * ringGap;
+        var capacity = Math.max(1, Math.floor(2 * Math.PI * radius / ringSpacing));
+        var ringCount = Math.min(remaining, capacity);
+        var angleOffset = ringIndex % 2 ? Math.PI / ringCount : 0;
+        for (var positionIndex = 0; positionIndex < ringCount; positionIndex += 1) {
+          placements.push({
+            radius: radius,
+            angle: angleOffset + positionIndex * 2 * Math.PI / ringCount
+          });
+        }
+        remaining -= ringCount;
+        outerRadius = radius;
+        ringIndex += 1;
+      }
+      giftViewRadius = placements.length ? outerRadius + giftScale * 0.42 : 0;
+      updateCameraDistance();
       var bowGeometry = new THREE.TorusGeometry(0.07, 0.015, 6, 12);
-      var shadowGeometry = new THREE.CircleGeometry(0.4, 20);
+      var shadowGeometry = new THREE.CircleGeometry(0.4, 24);
       var shadowMaterial = new THREE.MeshBasicMaterial({ color: 0x09120d, transparent: true, opacity: 0.42, depthWrite: false });
 
       items.forEach(function (gift, index) {
+        var placement = placements[index];
         var options = gift.decorations && typeof gift.decorations === "object" ? gift.decorations : DEFAULT_GIFT_DECORATIONS;
         var wrap = WRAPS[gift.wrap] ? gift.wrap : "cranberry";
+        var shape = options.shapeCylinder === true ? "cylinder" : options.shapeCube === true ? "cube" : "cuboid";
+        var dimensions = shape === "cube"
+          ? { width: 0.54, height: 0.54, depth: 0.54 }
+          : shape === "cylinder"
+            ? { width: 0.6, height: 0.48, depth: 0.6, radius: 0.3 }
+            : { width: 0.68, height: 0.42, depth: 0.52 };
         if (!giftMaterials[wrap]) {
           giftMaterials[wrap] = new THREE.MeshStandardMaterial({ color: WRAPS[wrap], roughness: 0.48, metalness: 0.04 });
         }
-        var row = Math.floor(index / 4);
-        var rowCount = Math.min(items.length - row * 4, 4);
-        var column = index % 4;
-        var x = 0.75 + (column - (rowCount - 1) / 2) * 0.68;
-        var z = 1.25 + row * 0.52;
+        var x = Math.sin(placement.angle) * placement.radius;
+        var z = Math.cos(placement.angle) * placement.radius;
         var shadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
         shadow.rotation.x = -Math.PI / 2;
         shadow.position.set(x, 0.012, z);
+        shadow.scale.setScalar(giftScale);
         giftGroup.add(shadow);
         var box = new THREE.Group();
-        box.position.set(x, 0.27, z);
-        box.scale.setScalar(1.3);
+        box.position.set(x, dimensions.height / 2 + 0.018, z);
+        box.rotation.y = -placement.angle;
+        box.scale.setScalar(giftScale);
 
-        var body = new THREE.Mesh(boxGeometry, giftMaterials[wrap]);
+        var bodyGeometry = shape === "cylinder"
+          ? new THREE.CylinderGeometry(dimensions.radius, dimensions.radius, dimensions.height, 24)
+          : new THREE.BoxGeometry(dimensions.width, dimensions.height, dimensions.depth);
+        var body = new THREE.Mesh(bodyGeometry, giftMaterials[wrap]);
         box.add(body);
+        if (shape === "cylinder") {
+          var cylinderLid = new THREE.Mesh(
+            new THREE.CylinderGeometry(dimensions.radius + 0.018, dimensions.radius + 0.018, 0.055, 24),
+            giftMaterials[wrap]
+          );
+          cylinderLid.position.y = dimensions.height / 2 + 0.026;
+          box.add(cylinderLid);
+        }
         if (options.ribbon !== false) {
-          var ribbon = new THREE.Mesh(bandGeometry, goldMaterial);
-          var crossRibbon = new THREE.Mesh(bandGeometry, goldMaterial);
-          crossRibbon.rotation.y = Math.PI / 2;
-          box.add(ribbon, crossRibbon);
+          if (shape === "cylinder") {
+            var belt = new THREE.Mesh(new THREE.TorusGeometry(dimensions.radius + 0.008, 0.018, 8, 24), goldMaterial);
+            belt.rotation.x = Math.PI / 2;
+            box.add(belt);
+            [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach(function (angle) {
+              var strip = new THREE.Mesh(
+                new THREE.BoxGeometry(0.055, dimensions.height + 0.016, 0.018),
+                goldMaterial
+              );
+              strip.position.set(Math.sin(angle) * (dimensions.radius + 0.008), 0, Math.cos(angle) * (dimensions.radius + 0.008));
+              strip.rotation.y = angle;
+              box.add(strip);
+            });
+            var topRibbon = new THREE.Mesh(
+              new THREE.BoxGeometry(0.055, 0.016, dimensions.radius * 2 + 0.035),
+              goldMaterial
+            );
+            var crossTopRibbon = new THREE.Mesh(
+              new THREE.BoxGeometry(dimensions.radius * 2 + 0.035, 0.016, 0.055),
+              goldMaterial
+            );
+            topRibbon.position.y = dimensions.height / 2 + 0.032;
+            crossTopRibbon.position.y = dimensions.height / 2 + 0.032;
+            box.add(topRibbon, crossTopRibbon);
+          } else {
+            var ribbon = new THREE.Mesh(
+              new THREE.BoxGeometry(0.065, dimensions.height + 0.012, dimensions.depth + 0.01),
+              goldMaterial
+            );
+            var crossRibbon = new THREE.Mesh(
+              new THREE.BoxGeometry(dimensions.width + 0.01, dimensions.height + 0.012, 0.065),
+              goldMaterial
+            );
+            crossRibbon.rotation.y = Math.PI / 2;
+            box.add(ribbon, crossRibbon);
+          }
         }
         if (options.bow !== false) {
           var bowLeft = new THREE.Mesh(bowGeometry, goldMaterial);
           var bowRight = new THREE.Mesh(bowGeometry, goldMaterial);
-          bowLeft.position.set(-0.05, 0.25, 0);
-          bowRight.position.set(0.05, 0.25, 0);
+          bowLeft.position.set(-0.05, dimensions.height / 2 + 0.065, 0);
+          bowRight.position.set(0.05, dimensions.height / 2 + 0.065, 0);
           bowLeft.rotation.z = 0.65;
           bowRight.rotation.z = -0.65;
           box.add(bowLeft, bowRight);
         }
         if (options.tag) {
-          var tag = new THREE.Mesh(
-            new THREE.BoxGeometry(0.12, 0.1, 0.014),
-            new THREE.MeshStandardMaterial({ color: 0xe8dec4, roughness: 0.78 })
-          );
-          tag.scale.set(1.2, 1.2, 1);
-          tag.position.set(0.25, 0.06, 0.255);
-          tag.rotation.z = -0.24;
-          box.add(tag);
+          var tagMaterial = new THREE.MeshStandardMaterial({ color: 0xe8dec4, roughness: 0.78 });
+          [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach(function (angle) {
+            var tag = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.095, 0.012), tagMaterial);
+            var sideFace = Math.abs(Math.sin(angle)) > 0.5;
+            var faceDepth = shape === "cylinder"
+              ? dimensions.radius + 0.01
+              : sideFace ? dimensions.width / 2 + 0.01 : dimensions.depth / 2 + 0.01;
+            tag.position.set(Math.sin(angle) * faceDepth, dimensions.height * 0.16, Math.cos(angle) * faceDepth);
+            tag.rotation.y = angle;
+            tag.rotation.z = -0.18;
+            box.add(tag);
+          });
         }
         if (options.sparkles) {
           var sparkleGeometry = new THREE.SphereGeometry(0.018, 8, 6);
-          [[-0.15, 0.1], [0.03, 0.12], [-0.06, -0.08], [0.16, -0.1]].forEach(function (point) {
-            var sparkle = new THREE.Mesh(sparkleGeometry, goldMaterial);
-            sparkle.position.set(point[0], point[1], 0.255);
-            box.add(sparkle);
+          [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach(function (angle) {
+            [[-0.2, 0.18], [0.2, -0.18]].forEach(function (point) {
+              var sparkle = new THREE.Mesh(sparkleGeometry, goldMaterial);
+              var sideFace = Math.abs(Math.sin(angle)) > 0.5;
+              var faceDepth = shape === "cylinder"
+                ? dimensions.radius + 0.01
+                : sideFace ? dimensions.width / 2 + 0.01 : dimensions.depth / 2 + 0.01;
+              var faceWidth = shape === "cylinder" ? 0.12 : sideFace ? dimensions.depth : dimensions.width;
+              var localX = point[0] * faceWidth;
+              sparkle.position.set(
+                localX * Math.cos(angle) + faceDepth * Math.sin(angle),
+                point[1] * dimensions.height,
+                faceDepth * Math.cos(angle) - localX * Math.sin(angle)
+              );
+              sparkle.rotation.y = angle;
+              box.add(sparkle);
+            });
           });
         }
         if (options.snowflake) {
-          var snowflake = makeSnowflake(0.12);
-          snowflake.position.set(0, 0.01, 0.255);
-          snowflake.scale.setScalar(0.9);
-          box.add(snowflake);
+          [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach(function (angle) {
+            var snowflake = makeSnowflake(0.12);
+            var sideFace = Math.abs(Math.sin(angle)) > 0.5;
+            var faceDepth = shape === "cylinder"
+              ? dimensions.radius + 0.012
+              : sideFace ? dimensions.width / 2 + 0.012 : dimensions.depth / 2 + 0.012;
+            snowflake.position.set(
+              Math.sin(angle) * faceDepth,
+              dimensions.height * 0.08,
+              Math.cos(angle) * faceDepth
+            );
+            snowflake.rotation.y = angle;
+            snowflake.scale.setScalar(0.9);
+            box.add(snowflake);
+          });
         }
         giftGroup.add(box);
       });
+    }
+
+    function updateCameraDistance() {
+      if (!giftViewRadius) {
+        cameraDistance = 9.3;
+      } else {
+        var horizontalFit = Math.max(Math.min(camera.aspect, 1.15), 0.65);
+        cameraDistance = Math.max(
+          9.6,
+          giftViewRadius / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * horizontalFit)
+        );
+      }
+      updateCamera();
     }
 
     function updateCamera() {
@@ -484,6 +597,7 @@
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      updateCameraDistance();
     }
 
     function animate() {
@@ -547,7 +661,7 @@
       setGifts: setGifts,
       reset: function () {
         treeRoot.rotation.set(0, 0, 0);
-        cameraElevation = 0.055;
+        cameraElevation = 0.18;
         updateCamera();
       },
       dispose: function () {

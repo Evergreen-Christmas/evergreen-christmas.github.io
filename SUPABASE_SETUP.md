@@ -27,4 +27,6 @@ GitHub Pages requires a public repository for GitHub Free accounts. The Supabase
 
 The private recovery code is separate from the share link. Anyone with the code can manage that tree, so keep it private and save a copy. Gift notes are returned by the database only to a valid owner code on December 25 in Sri Lanka time. Public visitors can see gift-box styling, not sender names or notes.
 
+Gift box shape (cube, cuboid, or cylinder) is saved in the existing boolean decoration settings, so adding or choosing a gift shape does not require a Supabase schema change. Gift decorations are repeated around the box's outer sides.
+
 Do not publish test secrets, service-role keys, or the private recovery code. The Supabase public/anon key is intended to be visible in the frontend; database access is restricted by the SQL functions and row-level security.
